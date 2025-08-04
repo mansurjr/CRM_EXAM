@@ -1,0 +1,196 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PurchaseStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum Role {
+  ADMIN
+  ADMINISTRATION
+  OPERATOR
+  MARKETING
+  SUPERADMIN
+}
+
+enum TeacherRole {
+  TEACHER
+  SUPPORT_TEACHER
+}
+
+model User {
+  id        Int        @id @default(autoincrement())
+  uniqueId  String     @unique
+  fullName  String
+  phone     String     @unique
+  password  String
+  role      Role
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  JwtToken  JwtToken[]
+}
+
+model Teacher {
+  id           Int            @id @default(autoincrement())
+  uniqueId     String         @unique
+  fullName     String
+  phone        String         @unique
+  password     String
+  isActive     Boolean        @default(true)
+  role         TeacherRole    @default(TEACHER)
+  groups       GroupTeacher[]
+  lessons      Lesson[]       @relation("TeacherLessons")
+  extraLessons ExtraLesson[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model Group {
+  id         Int            @id @default(autoincrement())
+  name       String
+  level      String
+  students   Student[]
+  lessons    Lesson[]
+  teachers   GroupTeacher[]
+  leads      Lead[]
+  startDate  DateTime
+  endDate    DateTime
+  schedule   Json
+  isActive   Boolean        @default(true)
+  monthlyFee Int            @default(0)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+}
+
+model GroupTeacher {
+  groupId   Int
+  teacherId Int
+  group     Group   @relation(fields: [groupId], references: [id])
+  teacher   Teacher @relation(fields: [teacherId], references: [id])
+
+  @@id([groupId, teacherId])
+}
+
+model Student {
+  id            Int                   @id @default(autoincrement())
+  fullName      String
+  phone         String                @unique
+  birthDate     DateTime
+  enrolledAt    DateTime              @default(now())
+  groupId       Int?
+  group         Group?                @relation(fields: [groupId], references: [id])
+  extraLessons  ExtraLesson[]
+  attendances   Attendance[]
+  payments      Payment[]
+  coins         Int                   @default(0)
+  shopPurchases StudentShopPurchase[]
+  isActive      Boolean               @default(true)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+}
+
+model Lesson {
+  id          Int          @id @default(autoincrement())
+  topic       String
+  groupId     Int
+  teacherId   Int
+  group       Group        @relation(fields: [groupId], references: [id])
+  teacher     Teacher      @relation("TeacherLessons", fields: [teacherId], references: [id])
+  date        DateTime
+  notes       String?
+  attendances Attendance[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  Lead        Lead[]
+}
+
+model Attendance {
+  id        Int              @id @default(autoincrement())
+  lessonId  Int
+  studentId Int
+  status    AttendanceStatus
+  lesson    Lesson           @relation(fields: [lessonId], references: [id])
+  student   Student          @relation(fields: [studentId], references: [id])
+  createdAt DateTime         @default(now())
+}
+
+model Payment {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  amount    Int
+  paidAt    DateTime @default(now())
+  type      String
+  month     String?
+  student   Student  @relation(fields: [studentId], references: [id])
+}
+
+model ExtraLesson {
+  id        Int      @id @default(autoincrement())
+  topic     String
+  date      DateTime
+  studentId Int
+  teacherId Int
+  student   Student  @relation(fields: [studentId], references: [id])
+  teacher   Teacher  @relation(fields: [teacherId], references: [id])
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Lead {
+  id            Int      @id @default(autoincrement())
+  fullName      String
+  phone         String
+  source        String
+  status        String
+  comment       String?
+  trialLessonId Int
+  trialLesson   Lesson   @relation(fields: [trialLessonId], references: [id])
+  groupId       Int?
+  Group         Group?   @relation(fields: [groupId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ShopItem {
+  id          Int                   @id @default(autoincrement())
+  name        String
+  description String?
+  price       Int
+  isActive    Boolean               @default(true)
+  createdAt   DateTime              @default(now())
+  purchases   StudentShopPurchase[]
+}
+
+model StudentShopPurchase {
+  id          Int            @id @default(autoincrement())
+  studentId   Int
+  shopItemId  Int
+  purchasedAt DateTime       @default(now())
+  status      PurchaseStatus @default(PENDING)
+  student     Student        @relation(fields: [studentId], references: [id])
+  shopItem    ShopItem       @relation(fields: [shopItemId], references: [id])
+}
+
+model JwtToken {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

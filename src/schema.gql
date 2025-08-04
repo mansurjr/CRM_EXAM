@@ -1,0 +1,62 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input CreateUserInput {
+  fullName: String!
+  password: String!
+  phone: String!
+  role: Role!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type Mutation {
+  createUser(createUserInput: CreateUserInput!): UserWithPassword!
+  deleteUser(id: Int!): Boolean!
+  updateUser(id: Int!, updateUserInput: UpdateUserInput!): User!
+}
+
+type Query {
+  GetUser(id: Int!): User
+  GetUsers(search: String, skip: Int! = 0, sortBy: String! = "createdAt", sortOrder: String! = "desc", take: Int! = 10): UsersList!
+}
+
+enum Role {
+  ADMIN
+  ADMINISTRATION
+  MARKETING
+  OPERATOR
+  SUPERADMIN
+}
+
+input UpdateUserInput {
+  fullName: String
+  phone: String
+  role: Role
+}
+
+type User {
+  createdAt: DateTime!
+  email: String!
+  fullName: String!
+  id: Int!
+  updatedAt: DateTime!
+}
+
+type UserWithPassword {
+  createdAt: DateTime!
+  email: String!
+  fullName: String!
+  id: Int!
+  password: String!
+  updatedAt: DateTime!
+}
+
+type UsersList {
+  items: [User!]!
+  total: Int!
+}
