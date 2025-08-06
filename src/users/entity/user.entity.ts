@@ -9,7 +9,10 @@ export class User {
   fullName: string;
 
   @Field()
-  email: string;
+  uniqueId: string;
+
+  @Field()
+  phone: string;
 
   @Field()
   createdAt: Date;

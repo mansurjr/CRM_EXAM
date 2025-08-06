@@ -2,9 +2,55 @@ import { NestFactory } from "@nestjs/core";
 import { AppModule } from "./app.module";
 import { ValidationPipe } from "@nestjs/common";
 import { WinstonModule } from "nest-winston";
-import { winstonConfig } from "./logger.config";
-import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import * as winston from "winston";
 import * as cookieParser from "cookie-parser";
+import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
+import * as chalk from "chalk";
+
+const emojiLevels = {
+  error: "❌",
+  warn: "⚠️ ",
+  info: "ℹ️ ",
+  http: "🌐",
+  verbose: "🔍",
+  debug: "🐞",
+};
+
+const winstonConfig = {
+  transports: [
+    new winston.transports.Console({
+      format: winston.format.combine(
+        winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
+        winston.format.colorize({ all: true }),
+        winston.format.printf(
+          ({ timestamp, level, message, context, ...meta }) => {
+            const emoji = emojiLevels[level] ?? "";
+            const contextStr = context ? chalk.bold(`[${context}]`) : "";
+            const metaStr = Object.keys(meta).length
+              ? ` ${JSON.stringify(meta)}`
+              : "";
+            return `${chalk.gray(timestamp)} ${emoji} ${chalk.bold(level)} ${contextStr} ${message}${metaStr}`;
+          }
+        )
+      ),
+    }),
+    new winston.transports.File({
+      filename: "logs/combined.log",
+      format: winston.format.combine(
+        winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
+        winston.format.json()
+      ),
+    }),
+    new winston.transports.File({
+      filename: "logs/error.log",
+      level: "error",
+      format: winston.format.combine(
+        winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
+        winston.format.json()
+      ),
+    }),
+  ],
+};
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -12,6 +58,12 @@ async function bootstrap() {
   });
 
   app.use(cookieParser());
+
+  app.enableCors({
+    origin: ["https://studio.apollographql.com"],
+    credentials: true,
+  });
+
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   const config = new DocumentBuilder()
@@ -21,8 +73,21 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api", app, document);
+  SwaggerModule.setup("swagger", app, document);
+  app.setGlobalPrefix("api");
 
-  await app.listen(process.env.PORT ?? 3000);
+  const port = process.env.PORT ?? 3000;
+
+  await app.listen(port);
+
+  console.log(
+    chalk.greenBright(`\n🚀 Server is running at: http://localhost:${port}`)
+  );
+  console.log(
+    chalk.blueBright(
+      `📚 Swagger docs available at: http://localhost:${port}/swagger\n`
+    )
+  );
 }
+
 bootstrap();

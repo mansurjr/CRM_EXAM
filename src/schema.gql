@@ -2,9 +2,89 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type Attendance {
+  createdAt: DateTime!
+  id: Int!
+  lessonId: Int!
+  status: String!
+  studentId: Int!
+}
+
+type Course {
+  createdAt: DateTime!
+  description: String
+  group: Group
+  groupId: Int!
+  id: Int!
+  name: String!
+  price: Int!
+  updatedAt: DateTime!
+}
+
+input CreateAttendanceDto {
+  lessonId: Int!
+  status: String!
+  studentId: Int!
+}
+
+input CreateGroupTeacherInput {
+  groupId: Int!
+  teacherId: Int!
+}
+
+input CreateLeadInput {
+  comment: String
+  fullName: String!
+  phone: String!
+  source: String!
+  status: String!
+  trialLessonIds: [Int!]
+}
+
+input CreateLessonInput {
+  date: DateTime!
+  groupId: Int!
+  notes: String
+  teacherId: Int!
+  topic: String!
+}
+
+input CreatePaymentInput {
+  amount: Int!
+  month: String
+  studentId: Int!
+  type: String!
+}
+
+input CreateShopItemDto {
+  description: String
+  isActive: Boolean
+  name: String!
+  price: Int!
+  stock: Int
+}
+
+input CreateStudentShopDto {
+  shopItemId: Int!
+  studentId: Int!
+}
+
+input CreateTeacherInput {
+  fullName: String!
+  phone: String!
+  role: TeacherRole!
+}
+
+type CreateUser {
+  fullName: String!
+  id: Float!
+  password: String
+  phone: String!
+  uniqueId: String!
+}
+
 input CreateUserInput {
   fullName: String!
-  password: String!
   phone: String!
   role: Role!
 }
@@ -14,15 +94,126 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+type Group {
+  course: Course
+  courseId: Int!
+  createdAt: DateTime!
+  endDate: DateTime!
+  id: Int!
+  isActive: Boolean!
+  lessons: [Lesson!]
+  level: String!
+  name: String!
+  schedule: JSON!
+  startDate: DateTime!
+  students: [Student!]
+  teachers: [Teacher!]
+  updatedAt: DateTime!
+}
+
+type GroupTeacherResponse {
+  groupId: Int!
+  teacherId: Int!
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
+
+type Lead {
+  LeadTrialLesson: [LeadTrialLesson!]
+  comment: String
+  createdAt: DateTime!
+  fullName: String!
+  id: Int!
+  phone: String!
+  source: String!
+  status: String!
+  updatedAt: DateTime!
+}
+
+type LeadTrialLesson {
+  comment: String
+  createdAt: DateTime!
+  id: Int!
+  leadId: Int!
+  lesson: Lesson
+  lessonId: Int!
+}
+
+type Lesson {
+  createdAt: DateTime!
+  date: DateTime!
+  groupId: Int!
+  id: Int!
+  notes: String
+  teacherId: Int!
+  topic: String!
+  updatedAt: DateTime!
+}
+
 type Mutation {
-  createUser(createUserInput: CreateUserInput!): UserWithPassword!
-  deleteUser(id: Int!): Boolean!
-  updateUser(id: Int!, updateUserInput: UpdateUserInput!): User!
+  CreateTeacher(createTeacherInput: CreateTeacherInput!): Teacher!
+  RemoveTeacher(id: Int!): Boolean!
+  UpdateTeacher(id: Int!, updateTeacherInput: UpdateTeacherInput!): Teacher!
+  assignTeacherToGroup(input: CreateGroupTeacherInput!): GroupTeacherResponse!
+  createAttendance(input: CreateAttendanceDto!): Attendance!
+  createLead(input: CreateLeadInput!): Lead!
+  createLesson(input: CreateLessonInput!): Lesson!
+  createPayment(createPaymentInput: CreatePaymentInput!): Payment!
+  createShopItem(input: CreateShopItemDto!): ShopItem!
+  createStudentShopPurchase(input: CreateStudentShopDto!): StudentShop!
+  createUser(createUserInput: CreateUserInput!): CreateUser!
+  deleteUser(id: ID!): Boolean!
+  removeAttendance(id: Int!): Boolean!
+  removeLead(id: Int!): Boolean!
+  removeLesson(id: Int!): Boolean!
+  removePayment(id: Int!): Boolean!
+  removeShopItem(id: Int!): Boolean!
+  removeStudentShopPurchase(id: Int!): Boolean!
+  removeTeacherFromGroup(input: CreateGroupTeacherInput!): Boolean!
+  updateAttendance(id: Int!, input: UpdateAttendanceDto!): Attendance!
+  updateLead(id: Int!, input: UpdateLeadInput!): Lead!
+  updateLesson(id: Int!, input: UpdateLessonDto!): Lesson!
+  updatePayment(id: Int!, updatePaymentInput: UpdatePaymentInput!): Payment!
+  updateShopItem(id: Int!, input: UpdateShopItemDto!): ShopItem!
+  updateStudentShopPurchase(id: Int!, input: UpdateStudentShopDto!): StudentShop!
+  updateUser(id: ID!, updateUserInput: UpdateUserInput!): User!
+}
+
+type Payment {
+  amount: Int!
+  id: Int!
+  paidAt: DateTime!
+  studentId: Int!
+  type: String!
+}
+
+enum PurchaseStatus {
+  COMPLETED
+  PENDING
+  REJECTED
 }
 
 type Query {
-  GetUser(id: Int!): User
-  GetUsers(search: String, skip: Int! = 0, sortBy: String! = "createdAt", sortOrder: String! = "desc", take: Int! = 10): UsersList!
+  GetAllTeacher(filter: TeacherFilterInput): [Teacher!]!
+  GetOneTeacher(id: Int!): Teacher!
+  GetUser(id: ID!): User
+  GetUsers(search: UserSearchInput, skip: Int! = 0, sortBy: String! = "createdAt", sortOrder: String! = "desc", take: Int! = 10): UsersList!
+  allGroupTeacherRelations: [GroupTeacherResponse!]!
+  attendance(id: Int!): Attendance!
+  attendances: [Attendance!]!
+  getAllLeads: [Lead!]!
+  getAllPayments: [Payment!]!
+  getAllShopItems: [ShopItem!]!
+  getAllStudentShopPurchases(shopItemId: Int, status: PurchaseStatus, studentId: Int): [StudentShop!]!
+  getLead(id: Int!): Lead!
+  getPaymentById(id: Int!): Payment!
+  getShopItem(id: Int!): ShopItem!
+  getStudentShopPurchase(id: Int!): StudentShop!
+  lesson(id: Int!): Lesson!
+  lessons: [Lesson!]!
 }
 
 enum Role {
@@ -33,27 +224,131 @@ enum Role {
   SUPERADMIN
 }
 
+type ShopItem {
+  createdAt: DateTime!
+  description: String
+  id: Int!
+  isActive: Boolean!
+  name: String!
+  price: Int!
+}
+
+type Student {
+  birthDate: DateTime!
+  coins: Int!
+  createdAt: DateTime!
+  enrolledAt: DateTime!
+  fullName: String!
+  group: Group
+  groupId: Int
+  id: Int!
+  isActive: Boolean!
+  phone: String!
+  updatedAt: DateTime!
+}
+
+type StudentShop {
+  id: Int!
+  purchasedAt: DateTime!
+  shopItem: ShopItem!
+  shopItemId: Int!
+  status: PurchaseStatus!
+  student: Student!
+  studentId: Int!
+}
+
+type Teacher {
+  createdAt: DateTime!
+  fullName: String!
+  id: Int!
+  isActive: Boolean!
+  password: String!
+  phone: String!
+  role: TeacherRole!
+  uniqueId: String!
+  updatedAt: DateTime!
+}
+
+input TeacherFilterInput {
+  fullName: String
+  isActive: Boolean
+  skip: Int
+  sortBy: String
+  sortOrder: String
+  take: Int
+}
+
+enum TeacherRole {
+  SUPPORT_TEACHER
+  TEACHER
+}
+
+input UpdateAttendanceDto {
+  status: String
+}
+
+input UpdateLeadInput {
+  comment: String
+  fullName: String
+  phone: String
+  source: String
+  status: String
+  trialLessonIds: [Int!]
+}
+
+input UpdateLessonDto {
+  date: DateTime
+  groupId: Int
+  notes: String
+  teacherId: Int
+  topic: String
+}
+
+input UpdatePaymentInput {
+  amount: Int
+  month: String
+  studentId: Int
+  type: String
+}
+
+input UpdateShopItemDto {
+  description: String
+  isActive: Boolean
+  name: String
+  price: Int
+  stock: Int
+}
+
+input UpdateStudentShopDto {
+  shopItemId: Int
+  status: PurchaseStatus
+  studentId: Int
+}
+
+input UpdateTeacherInput {
+  fullName: String
+  isActive: Boolean
+  phone: String
+  role: TeacherRole
+}
+
 input UpdateUserInput {
   fullName: String
   phone: String
-  role: Role
 }
 
 type User {
   createdAt: DateTime!
-  email: String!
   fullName: String!
   id: Int!
+  phone: String!
+  uniqueId: String!
   updatedAt: DateTime!
 }
 
-type UserWithPassword {
-  createdAt: DateTime!
-  email: String!
-  fullName: String!
-  id: Int!
-  password: String!
-  updatedAt: DateTime!
+input UserSearchInput {
+  fullName: String
+  uniqueId: String
 }
 
 type UsersList {

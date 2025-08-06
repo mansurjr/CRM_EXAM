@@ -9,6 +9,7 @@ import {
   Query,
   ParseIntPipe,
   DefaultValuePipe,
+  UseGuards,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -16,28 +17,39 @@ import {
   ApiResponse,
   ApiQuery,
   ApiParam,
+  ApiBearerAuth,
 } from "@nestjs/swagger";
 import { UsersService } from "./users.service";
 import { CreateUserInput } from "../dto/create-user.dto";
 import { UpdateUserInput } from "../dto/update-user.dto";
-import { User } from "@prisma/client";
+import { Role, User } from "@prisma/client";
+import { JwtAuthGuard } from "../../common/guards/auth.guard";
+import { RolesGuard } from "../../common/guards/role.guard";
+import { Roles } from "../../common/decorators/roles.decorator";
+import { UserResponseDto } from "../dto/userResponse";
 
-@Controller("users")
 @ApiTags("Users")
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller("users")
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
+  @Roles(Role.SUPERADMIN)
   @ApiOperation({ summary: "Create a new user" })
-  @ApiResponse({ status: 201, description: "User created successfully" })
+  @ApiResponse({
+    status: 201,
+    description: "User created successfully",
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 400, description: "Validation or duplication error" })
-  async create(
-    @Body() createUserInput: CreateUserInput
-  ): Promise<User & { plainPassword: string }> {
+  async create(@Body() createUserInput: CreateUserInput): Promise<User> {
     return this.usersService.create(createUserInput);
   }
 
   @Get()
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
   @ApiOperation({
     summary: "Get all users with pagination, sorting, and search",
   })
@@ -55,7 +67,21 @@ export class UsersController {
     enum: ["asc", "desc"],
     example: "desc",
   })
-  @ApiQuery({ name: "search", required: false, type: String })
+  @ApiQuery({ name: "search", required: false, type: String, example: "John" })
+  @ApiResponse({
+    status: 200,
+    description: "List of users returned",
+    schema: {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          items: { $ref: "#/components/schemas/User" },
+        },
+        total: { type: "number", example: 20 },
+      },
+    },
+  })
   async findAll(
     @Query("skip", new DefaultValuePipe(0), ParseIntPipe) skip: number,
     @Query("take", new DefaultValuePipe(10), ParseIntPipe) take: number,
@@ -67,18 +93,28 @@ export class UsersController {
   }
 
   @Get(":id")
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
   @ApiOperation({ summary: "Get a single user by ID" })
   @ApiParam({ name: "id", type: Number })
-  @ApiResponse({ status: 200, description: "User found" })
+  @ApiResponse({
+    status: 200,
+    description: "User found",
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 404, description: "User not found" })
   async findOne(@Param("id", ParseIntPipe) id: number): Promise<User> {
     return this.usersService.findOne(id);
   }
 
   @Patch(":id")
+  @Roles(Role.SUPERADMIN)
   @ApiOperation({ summary: "Update a user by ID" })
   @ApiParam({ name: "id", type: Number })
-  @ApiResponse({ status: 200, description: "User updated successfully" })
+  @ApiResponse({
+    status: 200,
+    description: "User updated successfully",
+    type: UserResponseDto,
+  })
   @ApiResponse({ status: 404, description: "User not found" })
   async update(
     @Param("id", ParseIntPipe) id: number,
@@ -88,6 +124,7 @@ export class UsersController {
   }
 
   @Delete(":id")
+  @Roles(Role.SUPERADMIN)
   @ApiOperation({ summary: "Delete a user by ID" })
   @ApiParam({ name: "id", type: Number })
   @ApiResponse({ status: 200, description: "User deleted successfully" })

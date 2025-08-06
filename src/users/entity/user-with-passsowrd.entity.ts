@@ -1,8 +1,19 @@
 import { ObjectType, Field } from "@nestjs/graphql";
-import { User } from "./user.entity";
 
 @ObjectType()
-export class UserWithPassword extends User {
+export class CreateUser {
   @Field()
-  password: string;
+  id: number;
+
+  @Field()
+  fullName: string;
+
+  @Field()
+  phone: string;
+
+  @Field()
+  uniqueId: string;
+
+  @Field({ nullable: true })
+  password?: string;
 }

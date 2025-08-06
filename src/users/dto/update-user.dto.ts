@@ -16,10 +16,4 @@ export class UpdateUserInput {
   @IsPhoneNumber()
   @IsOptional()
   phone?: string;
-
-  @ApiPropertyOptional({ enum: Role, example: Role.ADMIN })
-  @Field(() => Role, { nullable: true })
-  @IsEnum(Role)
-  @IsOptional()
-  role?: Role;
 }

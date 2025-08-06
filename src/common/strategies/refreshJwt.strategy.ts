@@ -23,10 +23,11 @@ export class RefreshJwtStrategy extends PassportStrategy(
       throw new UnauthorizedException("No refresh token found");
     }
 
-    const dbToken = await this.tokensService.findValidRefreshToken(token);
-    if (!dbToken) {
+    const valid = await this.tokensService.verifyRefreshToken(token);
+    if (!valid) {
       throw new UnauthorizedException("Refresh token is invalid or expired");
     }
+
     return {
       ...payload,
       refreshToken: token,

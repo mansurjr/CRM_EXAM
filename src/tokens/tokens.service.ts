@@ -3,37 +3,39 @@ import { JwtService } from "@nestjs/jwt";
 import { PrismaService } from "../prisma/prisma.service";
 import { add } from "date-fns";
 
+export enum TokenUserType {
+  USER = "user",
+  TEACHER = "teacher",
+}
+
 export interface JwtPayload {
   sub: number;
   role: string;
   uniqueId: string;
-  type: "user" | "teacher";
+  type: TokenUserType;
 }
 
 @Injectable()
 export class TokensService {
   private readonly logger = new Logger(TokensService.name);
 
-  private readonly JWT_ACCESS_SECRET: string;
-  private readonly JWT_REFRESH_SECRET: string;
-  private readonly JWT_ACCESS_EXPIRES_IN: string;
-  private readonly JWT_REFRESH_EXPIRES_IN: string;
+  private readonly JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
+  private readonly JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
+  private readonly JWT_ACCESS_EXPIRES_IN =
+    process.env.JWT_ACCESS_EXPIRES_IN || "15m";
+  private readonly JWT_REFRESH_EXPIRES_IN =
+    process.env.JWT_REFRESH_EXPIRES_IN || "3d";
 
   constructor(
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService
   ) {
-    this.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET!;
-    this.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET!;
-    this.JWT_ACCESS_EXPIRES_IN = process.env.JWT_ACCESS_EXPIRES_IN || "15m";
-    this.JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || "3d";
+    if (!this.JWT_ACCESS_SECRET || !this.JWT_REFRESH_SECRET) {
+      this.logger.error("JWT secrets are missing in .env file!");
+    }
   }
 
   async generateTokens(payload: JwtPayload) {
-    this.logger.debug(
-      `Generating tokens for user ID: ${payload.sub}, role: ${payload.role}`
-    );
-
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.JWT_ACCESS_SECRET,
@@ -42,20 +44,30 @@ export class TokensService {
       this.jwtService.signAsync(payload, {
         secret: this.JWT_REFRESH_SECRET,
         expiresIn: this.JWT_REFRESH_EXPIRES_IN,
-        }),
+      }),
     ]);
 
-    const expiresAt = add(new Date(), { days: 3 });
+    const expiresAt = add(new Date(), { days: 3 }); // hardcoded 3d for DB field
 
-    await this.prisma.jwtToken.create({
-      data: {
-        userId: payload.sub,
-        token: refreshToken,
-        expiresAt,
-      },
-    });
+    if (payload.type === TokenUserType.USER) {
+      await this.prisma.jwtToken.create({
+        data: {
+          userId: payload.sub,
+          token: refreshToken,
+          expiresAt,
+        },
+      });
+    } else if (payload.type === TokenUserType.TEACHER) {
+      await this.prisma.teacherJwtToken.create({
+        data: {
+          teacherId: payload.sub,
+          token: refreshToken,
+          expiresAt,
+        },
+      });
+    }
 
-    this.logger.log(`Tokens issued for user ID: ${payload.sub}`);
+    this.logger.log(`Tokens issued for ${payload.type} (ID: ${payload.sub})`);
     return { accessToken, refreshToken };
   }
 
@@ -65,36 +77,32 @@ export class TokensService {
         secret: this.JWT_REFRESH_SECRET,
       });
 
-      const tokenRecord = await this.prisma.jwtToken.findUnique({
-        where: { token },
-      });
+      const tokenExists =
+        payload.type === TokenUserType.USER
+          ? await this.prisma.jwtToken.findUnique({ where: { token } })
+          : await this.prisma.teacherJwtToken.findUnique({ where: { token } });
 
-      if (!tokenRecord) {
+      if (!tokenExists) {
         this.logger.warn(
-          `Refresh token not found in DB for user ID: ${payload.sub}`
+          `Refresh token not found for ${payload.type} (ID: ${payload.sub})`
         );
-        throw new UnauthorizedException("Refresh token is invalid or revoked");
+        throw new UnauthorizedException("Refresh token not found or revoked");
       }
 
-      this.logger.debug(`Verified refresh token for user ID: ${payload.sub}`);
       return payload;
     } catch (err) {
-      this.logger.warn(`Refresh token verification failed: ${err.message}`);
-      throw new UnauthorizedException("Refresh token is invalid");
+      this.logger.error("Failed to verify refresh token", err.stack);
+      throw new UnauthorizedException("Invalid refresh token");
     }
   }
 
-  async removeRefreshToken(token: string): Promise<void> {
-    await this.prisma.jwtToken.deleteMany({ where: { token } });
-    this.logger.log(`Refresh token deleted`);
-  }
-  async findValidRefreshToken(token: string) {
-    const tokenRecord = await this.prisma.jwtToken.findUnique({
-      where: { token },
-    });
-    if (!tokenRecord || tokenRecord.expiresAt < new Date()) {
-      return null;
+  async removeRefreshToken(token: string, type: TokenUserType) {
+    if (type === TokenUserType.USER) {
+      await this.prisma.jwtToken.deleteMany({ where: { token } });
+    } else if (type === TokenUserType.TEACHER) {
+      await this.prisma.teacherJwtToken.deleteMany({ where: { token } });
     }
-    return tokenRecord;
+
+    this.logger.log(`Refresh token deleted for ${type}`);
   }
 }

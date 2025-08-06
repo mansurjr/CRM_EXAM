@@ -19,12 +19,6 @@ export class CreateUserInput {
   @IsNotEmpty()
   phone: string;
 
-  @ApiProperty({ example: "securePassword123" })
-  @Field()
-  @IsString()
-  @IsNotEmpty()
-  password: string;
-
   @ApiProperty({ enum: Role, example: Role.ADMIN })
   @Field(() => Role)
   @IsEnum(Role)

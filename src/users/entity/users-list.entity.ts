@@ -1,5 +1,5 @@
-import { ObjectType, Field, Int } from "@nestjs/graphql";
-import { User } from "./user.entity";
+import { ObjectType, Field, Int } from '@nestjs/graphql';
+import { User } from './user.entity';
 
 @ObjectType()
 export class UsersList {
