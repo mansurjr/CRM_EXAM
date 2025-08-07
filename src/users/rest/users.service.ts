@@ -12,6 +12,7 @@ import { Role, User } from "@prisma/client";
 import { BcryptService } from "../../bcrypt/bcrypt.service";
 import * as crypto from "crypto";
 import { generateUniqueUserId } from "../../utils/generateId";
+import { MailService } from "../../mail/mail.service";
 
 @Injectable()
 export class UsersService {
@@ -19,13 +20,14 @@ export class UsersService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly bcrypt: BcryptService
+    private readonly bcrypt: BcryptService,
+    private readonly mailService: MailService
   ) {}
 
   async create(createUserInput: CreateUserInput): Promise<User> {
-    const { phone, ...rest } = createUserInput;
+    const { phone, email, fullName, role, ...rest } = createUserInput;
 
-    if (rest.role === Role.SUPERADMIN) {
+    if (role === Role.SUPERADMIN) {
       throw new ForbiddenException(
         "You are not allowed to create a superadmin"
       );
@@ -45,14 +47,26 @@ export class UsersService {
         data: {
           uniqueId,
           phone,
+          email,
+          fullName,
+          role,
           password: hashedPassword,
           ...rest,
         },
       });
 
       this.logger.log(
-        `Created user with ID: ${user.id}, Phone: ${user.phone}, uniqueId: ${user.uniqueId}, Password: ${generatedPassword}`
+        `Created user with ID: ${user.id}, Phone: ${user.phone}, uniqueId: ${user.uniqueId}`
       );
+
+      // Send credentials if email exists
+      await this.mailService.sendCredentialsIfEmailExists({
+        fullName: user.fullName,
+        email: user.email,
+        uniqueId: user.uniqueId,
+        password: generatedPassword,
+        role: user.role,
+      });
 
       return { ...user, password: generatedPassword };
     } catch (error) {

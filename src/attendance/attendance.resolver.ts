@@ -11,25 +11,27 @@ export class AttendanceResolver {
 
   constructor(private readonly attendanceService: AttendanceService) {}
 
-  @Mutation(() => Attendance)
+  @Mutation(() => Attendance, { name: "createAttendance" })
   async createAttendance(
     @Args("input") input: CreateAttendanceDto
   ): Promise<Attendance> {
-    this.logger.log("GraphQL: Creating attendance");
+    this.logger.log("Creating attendance via GraphQL");
     return this.attendanceService.create(input);
   }
 
-  @Query(() => [Attendance])
-  async attendances(): Promise<Attendance[]> {
+  @Query(() => [Attendance], { name: "attendances" })
+  async findAll(): Promise<Attendance[]> {
     return this.attendanceService.findAll();
   }
 
-  @Query(() => Attendance)
-  async attendance(@Args("id", { type: () => Int }) id: number) {
+  @Query(() => Attendance, { name: "attendance" })
+  async findOne(
+    @Args("id", { type: () => Int }) id: number
+  ): Promise<Attendance> {
     return this.attendanceService.findOne(id);
   }
 
-  @Mutation(() => Attendance)
+  @Mutation(() => Attendance, { name: "updateAttendance" })
   async updateAttendance(
     @Args("id", { type: () => Int }) id: number,
     @Args("input") input: UpdateAttendanceDto
@@ -37,8 +39,10 @@ export class AttendanceResolver {
     return this.attendanceService.update(id, input);
   }
 
-  @Mutation(() => Boolean)
-  async removeAttendance(@Args("id", { type: () => Int }) id: number) {
+  @Mutation(() => Boolean, { name: "removeAttendance" })
+  async removeAttendance(
+    @Args("id", { type: () => Int }) id: number
+  ): Promise<boolean> {
     await this.attendanceService.remove(id);
     return true;
   }

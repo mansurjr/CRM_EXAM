@@ -6,9 +6,14 @@ export async function generateUniqueUserId(): Promise<string> {
   let exists = true;
 
   do {
-    uniqueId = String(Math.floor(1000 + Math.random() * 900000));
-    const found = await prisma.user.findUnique({ where: { uniqueId } });
-    exists = !!found;
+    const randomNumber: number = Math.floor(1000 + Math.random() * 900000);
+    uniqueId = String(randomNumber);
+
+    const user = await prisma.user.findUnique({ where: { uniqueId } });
+    const teacher = await prisma.teacher.findUnique({ where: { uniqueId } });
+    const student = await prisma.student.findUnique({ where: { uniqueId } });
+
+    exists = !!(user || teacher || student);
   } while (exists);
 
   return uniqueId;

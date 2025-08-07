@@ -22,10 +22,10 @@ import {
 import { UsersService } from "./users.service";
 import { CreateUserInput } from "../dto/create-user.dto";
 import { UpdateUserInput } from "../dto/update-user.dto";
-import { Role, User } from "@prisma/client";
+import { User } from "@prisma/client";
 import { JwtAuthGuard } from "../../common/guards/auth.guard";
 import { RolesGuard } from "../../common/guards/role.guard";
-import { Roles } from "../../common/decorators/roles.decorator";
+import { Role, Roles } from "../../common/decorators/roles.decorator";
 import { UserResponseDto } from "../dto/userResponse";
 
 @ApiTags("Users")
@@ -36,7 +36,7 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  @Roles(Role.SUPERADMIN)
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
   @ApiOperation({ summary: "Create a new user" })
   @ApiResponse({
     status: 201,

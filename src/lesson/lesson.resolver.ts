@@ -9,17 +9,17 @@ export class LessonsResolver {
   constructor(private readonly lessonsService: LessonsService) {}
 
   @Mutation(() => Lesson)
-  createLesson(@Args("input") input: CreateLessonDto) {
+  createLesson(@Args("input") input: CreateLessonDto): Promise<Lesson> {
     return this.lessonsService.create(input);
   }
 
   @Query(() => [Lesson], { name: "lessons" })
-  findAll() {
+  findAll(): Promise<Lesson[]> {
     return this.lessonsService.findAll();
   }
 
   @Query(() => Lesson, { name: "lesson" })
-  findOne(@Args("id", { type: () => Int }) id: number) {
+  findOne(@Args("id", { type: () => Int }) id: number): Promise<Lesson> {
     return this.lessonsService.findOne(id);
   }
 
@@ -27,12 +27,14 @@ export class LessonsResolver {
   updateLesson(
     @Args("id", { type: () => Int }) id: number,
     @Args("input") input: UpdateLessonDto
-  ) {
+  ): Promise<Lesson> {
     return this.lessonsService.update(id, input);
   }
 
   @Mutation(() => Boolean)
-  removeLesson(@Args("id", { type: () => Int }) id: number) {
+  removeLesson(
+    @Args("id", { type: () => Int }) id: number
+  ): Promise<{ success: boolean }> {
     return this.lessonsService.remove(id);
   }
 }

@@ -1,32 +1,40 @@
-// src/student/dto/create-student.dto.ts
 import { InputType, Field, Int } from "@nestjs/graphql";
 import { ApiProperty } from "@nestjs/swagger";
-import { IsString, IsDateString, IsOptional, IsInt } from "class-validator";
+import { IsString, IsOptional, IsInt, IsEmail, Matches } from "class-validator";
 
 @InputType()
 export class CreateStudentDto {
-  @ApiProperty()
+  @ApiProperty({ example: "John Doe", description: "Full name of the student" })
   @Field()
   @IsString()
   fullName: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    example: "+998901234567",
+    description: "Phone number of the student",
+  })
   @Field()
   @IsString()
+  @Matches(/^\+?\d{9,15}$/, {
+    message: "Phone number must be valid",
+  })
   phone: string;
 
-  @ApiProperty()
-  @Field()
-  @IsDateString()
-  birthDate: string;
-
-  @ApiProperty({ required: false })
+  @ApiProperty({
+    example: "john@example.com",
+    description: "Email of the student (optional)",
+    required: false,
+  })
   @Field({ nullable: true })
   @IsOptional()
-  @IsDateString()
-  enrolledAt?: string;
+  @IsEmail({}, { message: "Invalid email format" })
+  email?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({
+    example: 1,
+    description: "ID of the group (optional)",
+    required: false,
+  })
   @Field(() => Int, { nullable: true })
   @IsOptional()
   @IsInt()

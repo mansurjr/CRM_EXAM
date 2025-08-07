@@ -7,11 +7,13 @@ import {
   Delete,
   Put,
   ParseIntPipe,
+  Query,
 } from "@nestjs/common";
 import { CourseService } from "./course.service";
 import { CreateCourseDto } from "./dto/create-course.dto";
 import { UpdateCourseDto } from "./dto/update-course.dto";
-import { ApiTags, ApiResponse, ApiOperation } from "@nestjs/swagger";
+import { CourseFilterDto } from "./dto/course-filter.dto";
+import { ApiTags, ApiResponse, ApiOperation, ApiQuery } from "@nestjs/swagger";
 
 @ApiTags("Courses")
 @Controller("courses")
@@ -26,10 +28,17 @@ export class CourseController {
   }
 
   @Get()
-  @ApiOperation({ summary: "Get all courses" })
+  @ApiOperation({ summary: "Get all courses with filters" })
   @ApiResponse({ status: 200, description: "List of courses" })
-  findAll() {
-    return this.courseService.findAll();
+  @ApiQuery({ name: "skip", required: false, type: Number })
+  @ApiQuery({ name: "take", required: false, type: Number })
+  @ApiQuery({ name: "name", required: false, type: String })
+  @ApiQuery({ name: "groupId", required: false, type: Number })
+  @ApiQuery({ name: "sortBy", required: false, type: String })
+  @ApiQuery({ name: "sortOrder", required: false, enum: ["asc", "desc"] })
+  @ApiQuery({ name: "getCourseGroups", required: false, type: Boolean })
+  findAll(@Query() filter: CourseFilterDto) {
+    return this.courseService.findAll(filter);
   }
 
   @Get(":id")

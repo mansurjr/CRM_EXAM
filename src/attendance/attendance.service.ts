@@ -8,6 +8,8 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateAttendanceDto } from "./dto/create-attendance.dto";
 import { UpdateAttendanceDto } from "./dto/update-attendance.dto";
+import { AttendanceStatus } from "@prisma/client";
+import { UpdateAttendanceStatusDto } from "./dto/update-attendance-status.dto";
 
 @Injectable()
 export class AttendanceService {
@@ -62,12 +64,13 @@ export class AttendanceService {
       this.logger.log(`Attendance created: ${attendance.id}`);
       return attendance;
     } catch (err) {
-      this.logger.error("Failed to create attendance", err.stack);
+      this.logger.error("Failed to create attendance", err.message, err.stack);
       throw new InternalServerErrorException("Could not create attendance");
     }
   }
 
   async findAll() {
+    this.logger.log("Retrieving all attendance records");
     return this.prisma.attendance.findMany({
       include: {
         student: true,
@@ -81,13 +84,19 @@ export class AttendanceService {
       where: { id },
       include: { student: true, lesson: true },
     });
-    if (!record) throw new NotFoundException(`Attendance ${id} not found`);
+    if (!record) {
+      this.logger.warn(`Attendance ${id} not found`);
+      throw new NotFoundException(`Attendance ${id} not found`);
+    }
     return record;
   }
 
   async update(id: number, input: UpdateAttendanceDto) {
     const existing = await this.prisma.attendance.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException(`Attendance ${id} not found`);
+    if (!existing) {
+      this.logger.warn(`Attendance ${id} not found`);
+      throw new NotFoundException(`Attendance ${id} not found`);
+    }
 
     try {
       const updated = await this.prisma.attendance.update({
@@ -97,7 +106,11 @@ export class AttendanceService {
       this.logger.log(`Attendance ${id} updated`);
       return updated;
     } catch (err) {
-      this.logger.error(`Failed to update attendance ${id}`, err.stack);
+      this.logger.error(
+        `Failed to update attendance ${id}`,
+        err.message,
+        err.stack
+      );
       throw new InternalServerErrorException("Could not update attendance");
     }
   }
@@ -108,8 +121,63 @@ export class AttendanceService {
       this.logger.log(`Attendance ${id} deleted`);
       return { success: true };
     } catch (err) {
-      this.logger.error(`Failed to delete attendance ${id}`, err.stack);
+      if (err.code === "P2025") {
+        this.logger.warn(`Attendance ${id} not found`);
+        throw new NotFoundException(`Attendance ${id} not found`);
+      }
+      this.logger.error(
+        `Failed to delete attendance ${id}`,
+        err.message,
+        err.stack
+      );
       throw new InternalServerErrorException("Could not delete attendance");
+    }
+  }
+  async updateAttendanceStatus(data: UpdateAttendanceStatusDto) {
+    const { studentId, lessonId, status } = data;
+    const attendance = await this.prisma.attendance.findFirst({
+      where: { studentId, lessonId },
+    });
+
+    if (!attendance) {
+      this.logger.warn(
+        `Attendance not found for student ${studentId} and lesson ${lessonId}`
+      );
+      throw new NotFoundException(
+        `Attendance record not found for student and lesson`
+      );
+    }   
+    let coin: number;
+    switch (status) {
+      case AttendanceStatus.PRESENT:
+        coin = 2;
+        break;
+      default:
+        coin = 1;
+    }
+
+    try {
+      const updated = await this.prisma.attendance.update({
+        where: { id: attendance.id },
+        data: { status },
+      });
+      await this.prisma.student.update({
+        where: { id: studentId },
+        data: { coins: { increment: coin } },
+      });
+
+      this.logger.log(
+        `Updated attendance for student ${studentId} in lesson ${lessonId}`
+      );
+
+      return updated;
+    } catch (err) {
+      this.logger.error(
+        `Failed to update attendance for student ${studentId} and lesson ${lessonId}`,
+        err.message,
+        err.stack
+      );
+      throw new InternalServerErrorException("Could not update attendance");
     }
   }
 }

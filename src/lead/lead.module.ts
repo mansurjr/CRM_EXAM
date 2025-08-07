@@ -1,10 +1,9 @@
 import { Module } from "@nestjs/common";
-import { LeadsService } from "./lead.service";
-import { LeadsController } from "./lead.controller";
-import { LeadsResolver } from "./lead.resolver";
+import { LeadService } from "./lead.service";
+import { LeadController } from "./lead.controller";
 
 @Module({
-  controllers: [LeadsController],
-  providers: [LeadsService, LeadsResolver],
+  controllers: [LeadController],
+  providers: [LeadService ],
 })
 export class LeadModule {}

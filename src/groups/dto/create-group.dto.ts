@@ -65,4 +65,13 @@ export class CreateGroupDto {
   @ApiProperty({ example: true, description: "Whether the group is active" })
   @IsBoolean()
   isActive: boolean;
+
+  @ApiProperty({
+    example: [1, 2],
+    required: false,
+    description: "Optional list of teacher IDs to assign to the group",
+  })
+  @IsArray()
+  @IsInt({ each: true })
+  teacherIds?: number[];
 }

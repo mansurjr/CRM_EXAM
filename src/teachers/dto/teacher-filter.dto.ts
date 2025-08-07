@@ -8,6 +8,7 @@ import {
   IsIn,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { Transform } from "class-transformer";
 
 @InputType()
 export class TeacherFilterInput {
@@ -33,6 +34,7 @@ export class TeacherFilterInput {
 
   @Field({ nullable: true })
   @ApiProperty({ required: false })
+  @Transform(({ value }) => value === "true")
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;

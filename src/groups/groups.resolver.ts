@@ -35,10 +35,6 @@ export class GroupsResolver {
         take: filter?.take,
         search: filter?.search,
         isActive: filter?.isActive,
-        includeStudents: filter?.includeStudents,
-        includeTeachers: filter?.includeTeachers,
-        includeLessons: filter?.includeLessons,
-        includeLeads: filter?.includeLeads,
       });
     } catch (error) {
       this.logger.error("Failed to fetch groups", error.stack);

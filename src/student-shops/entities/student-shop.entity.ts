@@ -1,3 +1,4 @@
+// entities/student-shop.entity.ts
 import { ObjectType, Field, Int, registerEnumType } from "@nestjs/graphql";
 import { PurchaseStatus } from "@prisma/client";
 import { Student } from "../../students/entities/student.entity";
@@ -8,7 +9,7 @@ registerEnumType(PurchaseStatus, {
 });
 
 @ObjectType()
-export class StudentShop {
+export class StudentShopBase {
   @Field(() => Int)
   id: number;
 
@@ -23,7 +24,10 @@ export class StudentShop {
 
   @Field(() => PurchaseStatus)
   status: PurchaseStatus;
+}
 
+@ObjectType()
+export class StudentShop extends StudentShopBase {
   @Field(() => Student)
   student: Student;
 

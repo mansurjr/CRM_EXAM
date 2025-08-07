@@ -59,4 +59,18 @@ export class StudentController {
   remove(@Param("id", ParseIntPipe) id: number) {
     return this.studentService.remove(id);
   }
+
+  @Post(":studentId/purchase/:shopItemId")
+  @ApiOperation({ summary: "Student purchases a shop item" })
+  @ApiParam({ name: "studentId", type: Number })
+  @ApiParam({ name: "shopItemId", type: Number })
+  @ApiResponse({ status: 201, description: "Shop item purchased" })
+  @ApiResponse({ status: 400, description: "Bad request or out of stock" })
+  @ApiResponse({ status: 404, description: "Student or item not found" })
+  purchaseItem(
+    @Param("studentId", ParseIntPipe) studentId: number,
+    @Param("shopItemId", ParseIntPipe) shopItemId: number
+  ) {
+    return this.studentService.purchaseShopItem(studentId, shopItemId);
+  }
 }

@@ -59,10 +59,6 @@ export class GroupsController {
       take: Number(take) || 10,
       isActive: isActive === "true",
       search,
-      includeStudents: includeStudents === "true",
-      includeTeachers: includeTeachers === "true",
-      includeLessons: includeLessons === "true",
-      includeLeads: includeLeads === "true",
     });
   }
 

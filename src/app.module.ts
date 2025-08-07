@@ -19,10 +19,10 @@ import { ExtraLessonsModule } from './extra-lessons/extra-lessons.module';
 import { LeadModule } from './lead/lead.module';
 import { StudentShopsModule } from './student-shops/student-shops.module';
 import { LessonModule } from './lesson/lesson.module';
-import { LeadTrialLesssonModule } from './lead-trial-lessson/lead-trial-lessson.module';
 import { GroupTeacherModule } from './group-teacher/group-teacher.module';
 import { AttendanceModule } from './attendance/attendance.module';
 import { CourseModule } from './course/course.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -47,10 +47,10 @@ import { CourseModule } from './course/course.module';
     LeadModule,
     StudentShopsModule,
     LessonModule,
-    LeadTrialLesssonModule,
     GroupTeacherModule,
     AttendanceModule,
     CourseModule,
+    MailModule,
   ],
   controllers: [],
   providers: [AppInitializerService],

@@ -3,6 +3,7 @@ import {
   Logger,
   UnauthorizedException,
   BadRequestException,
+  NotFoundException,
 } from "@nestjs/common";
 import { Response } from "express";
 import { PrismaService } from "../prisma/prisma.service";
@@ -13,6 +14,7 @@ import {
   TokenUserType,
 } from "../tokens/tokens.service";
 import { SignInDto } from "./dto/signIn-dto";
+import * as crypto from "crypto";
 
 @Injectable()
 export class AuthService {
@@ -40,7 +42,7 @@ export class AuthService {
     res: Response
   ) {
     return this.validateAndGenerateTokens(
-      { uniqueId, password, type: "student" as TokenUserType },
+      { uniqueId, password, type: TokenUserType.STUDENT },
       res
     );
   }
@@ -53,24 +55,28 @@ export class AuthService {
     }: {
       uniqueId: string;
       password: string;
-      type: TokenUserType | "student";
+      type: TokenUserType;
     },
     res: Response
   ) {
     let account: any;
 
-    if (type === TokenUserType.USER) {
-      account = await this.prisma.user.findUnique({ where: { uniqueId } });
-    } else if (type === TokenUserType.TEACHER) {
-      account = await this.prisma.teacher.findUnique({ where: { uniqueId } });
-    } else if (type === "student") {
-      account = await this.prisma.student.findUnique({ where: { uniqueId } });
+    switch (type) {
+      case TokenUserType.USER:
+        account = await this.prisma.user.findUnique({ where: { uniqueId } });
+        break;
+      case TokenUserType.TEACHER:
+        account = await this.prisma.teacher.findUnique({ where: { uniqueId } });
+        break;
+      case TokenUserType.STUDENT:
+        account = await this.prisma.student.findUnique({ where: { uniqueId } });
+        break;
+      default:
+        throw new BadRequestException("Unsupported login type");
     }
 
     if (!account) {
-      this.logger.warn(
-        `SignIn failed: ${type} with uniqueId ${uniqueId} not found`
-      );
+      this.logger.warn(`Sign-in failed: ${type} ${uniqueId} not found`);
       throw new UnauthorizedException("Invalid credentials");
     }
 
@@ -80,22 +86,24 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
-      this.logger.warn(`SignIn failed: wrong password for ${type} ${uniqueId}`);
+      this.logger.warn(
+        `Sign-in failed: invalid password for ${type} ${uniqueId}`
+      );
       throw new UnauthorizedException("Invalid credentials");
     }
 
     const payload: JwtPayload = {
       sub: account.id,
-      role: type === "student" ? "STUDENT" : (account.role ?? "USER"),
+      role: account.role ?? type.toUpperCase(),
       uniqueId: account.uniqueId,
-      type: type === "student" ? TokenUserType.USER : (type as TokenUserType),
+      type: type,
     };
 
     const tokens = await this.tokensService.generateTokens(payload);
 
     res.cookie("refreshToken", tokens.refreshToken, {
       httpOnly: true,
-      maxAge: 3 * 24 * 60 * 60 * 1000, // 3 days
+      maxAge: 3 * 24 * 60 * 60 * 1000,
     });
 
     this.logger.log(`${type} ${uniqueId} signed in successfully`);
@@ -130,10 +138,123 @@ export class AuthService {
 
     res.clearCookie("refreshToken");
 
-    this.logger.log(
-      `${payload.type} ${payload.uniqueId} logged out, refresh token removed and cookie cleared`
-    );
+    this.logger.log(`${payload.type} ${payload.uniqueId} logged out`);
 
     return { message: "Logged out successfully" };
+  }
+
+  // --- New: Forgot Password ---
+  async forgotPassword(email: string, type: TokenUserType) {
+    let account: any;
+
+    switch (type) {
+      case TokenUserType.USER:
+        account = await this.prisma.user.findUnique({ where: { email } });
+        break;
+      case TokenUserType.TEACHER:
+        account = await this.prisma.teacher.findUnique({ where: { email } });
+        break;
+      case TokenUserType.STUDENT:
+        account = await this.prisma.student.findUnique({ where: { email } });
+        break;
+      default:
+        throw new BadRequestException("Unsupported user type");
+    }
+
+    if (!account) {
+      this.logger.warn(
+        `Forgot password: ${type} with email ${email} not found`
+      );
+      throw new NotFoundException("Account not found");
+    }
+
+    const resetLink = crypto.randomBytes(20).toString("hex");
+
+    // Save resetLink to the user
+    switch (type) {
+      case TokenUserType.USER:
+        await this.prisma.user.update({
+          where: { id: account.id },
+          data: { resetLink },
+        });
+        break;
+      case TokenUserType.TEACHER:
+        await this.prisma.teacher.update({
+          where: { id: account.id },
+          data: { resetLink },
+        });
+        break;
+      case TokenUserType.STUDENT:
+        await this.prisma.student.update({
+          where: { id: account.id },
+          data: { resetLink },
+        });
+        break;
+    }
+
+    this.logger.log(`Reset link generated for ${type} ${email}`);
+
+    // TODO: Send reset email here with resetLink
+
+    return { message: "Password reset email sent if account exists" };
+  }
+
+  // --- New: Reset Password ---
+  async resetPassword(
+    resetLink: string,
+    newPassword: string,
+    type: TokenUserType
+  ) {
+    let account: any;
+
+    switch (type) {
+      case TokenUserType.USER:
+        account = await this.prisma.user.findUnique({ where: { resetLink } });
+        break;
+      case TokenUserType.TEACHER:
+        account = await this.prisma.teacher.findUnique({
+          where: { resetLink },
+        });
+        break;
+      case TokenUserType.STUDENT:
+        account = await this.prisma.student.findUnique({
+          where: { resetLink },
+        });
+        break;
+      default:
+        throw new BadRequestException("Unsupported user type");
+    }
+
+    if (!account) {
+      this.logger.warn(`Reset password failed: invalid reset link`);
+      throw new BadRequestException("Invalid reset link");
+    }
+
+    const hashedPassword = await this.bcrypt.hashPassword(newPassword);
+
+    switch (type) {
+      case TokenUserType.USER:
+        await this.prisma.user.update({
+          where: { id: account.id },
+          data: { password: hashedPassword, resetLink: null },
+        });
+        break;
+      case TokenUserType.TEACHER:
+        await this.prisma.teacher.update({
+          where: { id: account.id },
+          data: { password: hashedPassword, resetLink: null },
+        });
+        break;
+      case TokenUserType.STUDENT:
+        await this.prisma.student.update({
+          where: { id: account.id },
+          data: { password: hashedPassword, resetLink: null },
+        });
+        break;
+    }
+
+    this.logger.log(`Password reset successful for ${type} ID ${account.id}`);
+
+    return { message: "Password reset successfully" };
   }
 }

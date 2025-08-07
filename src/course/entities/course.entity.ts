@@ -15,9 +15,6 @@ export class Course {
   @Field(() => Int)
   price: number;
 
-  @Field(() => Int)
-  groupId: number;
-
   @Field(() => Group, { nullable: true })
   group?: Group;
 

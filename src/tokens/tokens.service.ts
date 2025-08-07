@@ -6,6 +6,7 @@ import { add } from "date-fns";
 export enum TokenUserType {
   USER = "user",
   TEACHER = "teacher",
+  STUDENT = "student",
 }
 
 export interface JwtPayload {
@@ -47,27 +48,43 @@ export class TokensService {
       }),
     ]);
 
-    const expiresAt = add(new Date(), { days: 3 }); // hardcoded 3d for DB field
+    const expiresAt = add(new Date(), { days: 3 });
 
-    if (payload.type === TokenUserType.USER) {
-      await this.prisma.jwtToken.create({
-        data: {
-          userId: payload.sub,
-          token: refreshToken,
-          expiresAt,
-        },
-      });
-    } else if (payload.type === TokenUserType.TEACHER) {
-      await this.prisma.teacherJwtToken.create({
-        data: {
-          teacherId: payload.sub,
-          token: refreshToken,
-          expiresAt,
-        },
-      });
+    switch (payload.type) {
+      case TokenUserType.USER:
+        await this.prisma.jwtToken.create({
+          data: {
+            userId: payload.sub,
+            token: refreshToken,
+            expiresAt,
+          },
+        });
+        break;
+      case TokenUserType.TEACHER:
+        await this.prisma.teacherJwtToken.create({
+          data: {
+            teacherId: payload.sub,
+            token: refreshToken,
+            expiresAt,
+          },
+        });
+        break;
+      case TokenUserType.STUDENT:
+        await this.prisma.studentJwtToken.create({
+          data: {
+            studentId: payload.sub,
+            token: refreshToken,
+            expiresAt,
+          },
+        });
+        break;
+      default:
+        this.logger.error(`Unsupported user type: ${payload.type}`);
+        throw new UnauthorizedException("Unsupported user type");
     }
 
     this.logger.log(`Tokens issued for ${payload.type} (ID: ${payload.sub})`);
+
     return { accessToken, refreshToken };
   }
 
@@ -80,7 +97,11 @@ export class TokensService {
       const tokenExists =
         payload.type === TokenUserType.USER
           ? await this.prisma.jwtToken.findUnique({ where: { token } })
-          : await this.prisma.teacherJwtToken.findUnique({ where: { token } });
+          : payload.type === TokenUserType.TEACHER
+            ? await this.prisma.teacherJwtToken.findUnique({ where: { token } })
+            : await this.prisma.studentJwtToken.findUnique({
+                where: { token },
+              });
 
       if (!tokenExists) {
         this.logger.warn(
@@ -90,17 +111,23 @@ export class TokensService {
       }
 
       return payload;
-    } catch (err) {
-      this.logger.error("Failed to verify refresh token", err.stack);
+    } catch (err: any) {
+      this.logger.error("Failed to verify refresh token", err?.stack || err);
       throw new UnauthorizedException("Invalid refresh token");
     }
   }
 
   async removeRefreshToken(token: string, type: TokenUserType) {
-    if (type === TokenUserType.USER) {
-      await this.prisma.jwtToken.deleteMany({ where: { token } });
-    } else if (type === TokenUserType.TEACHER) {
-      await this.prisma.teacherJwtToken.deleteMany({ where: { token } });
+    switch (type) {
+      case TokenUserType.USER:
+        await this.prisma.jwtToken.deleteMany({ where: { token } });
+        break;
+      case TokenUserType.TEACHER:
+        await this.prisma.teacherJwtToken.deleteMany({ where: { token } });
+        break;
+      case TokenUserType.STUDENT:
+        await this.prisma.studentJwtToken.deleteMany({ where: { token } });
+        break;
     }
 
     this.logger.log(`Refresh token deleted for ${type}`);

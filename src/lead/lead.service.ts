@@ -4,120 +4,111 @@ import {
   InternalServerErrorException,
   Logger,
 } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
+import { PrismaService } from "src/prisma/prisma.service";
 import { CreateLeadDto } from "./dto/create-lead.dto";
 import { UpdateLeadDto } from "./dto/update-lead.dto";
 
 @Injectable()
-export class LeadsService {
-  private readonly logger = new Logger(LeadsService.name);
+export class LeadService {
+  private readonly logger = new Logger(LeadService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async create(input: CreateLeadDto & { trialLessonIds?: number[] }) {
-    this.logger.log("Creating lead...");
+  async create(dto: CreateLeadDto) {
+    this.logger.log(`Creating a new lead with name: ${dto.fullName}`);
 
-    const { trialLessonIds, ...leadData } = input;
+    const { groupId, ...rest } = dto;
 
     try {
-      // Create lead
       const lead = await this.prisma.lead.create({
-        data: leadData,
+        data: {
+          ...rest,
+          ...(groupId && { group: { connect: { id: groupId } } }),
+        },
+        include: { group: true },
       });
 
-      this.logger.log(`Lead created with ID ${lead.id}`);
-
-      // If trialLessonIds are provided, validate and link
-      if (trialLessonIds?.length) {
-        const validLessons = await this.prisma.lesson.findMany({
-          where: { id: { in: trialLessonIds } },
-        });
-
-        if (validLessons.length !== trialLessonIds.length) {
-          const missing = trialLessonIds.filter(
-            (id) => !validLessons.find((l) => l.id === id)
-          );
-          throw new NotFoundException(
-            `Some lesson IDs not found: ${missing.join(", ")}`
-          );
-        }
-
-        await this.prisma.leadTrialLesson.createMany({
-          data: trialLessonIds.map((lessonId) => ({
-            leadId: lead.id,
-            lessonId,
-          })),
-        });
-
-        this.logger.log(
-          `Linked lead ${lead.id} to ${trialLessonIds.length} trial lessons`
-        );
-      }
-
+      this.logger.log(`Lead created successfully with ID: ${lead.id}`);
       return lead;
-    } catch (err) {
-      this.logger.error("Failed to create lead", err.stack);
+    } catch (error) {
+      this.logger.error(`Failed to create lead`, error.stack);
       throw new InternalServerErrorException("Could not create lead");
     }
   }
 
   async findAll() {
+    this.logger.log("Fetching all leads...");
     try {
-      return await this.prisma.lead.findMany({
-        include: {
-          LeadTrialLesson: {
-            include: {
-              lesson: true,
-            },
-          },
-        },
+      const leads = await this.prisma.lead.findMany({
+        include: { group: true },
       });
-    } catch (err) {
-      this.logger.error("Failed to fetch leads", err.stack);
-      throw new InternalServerErrorException("Could not get leads");
+      this.logger.log(`Found ${leads.length} leads`);
+      return leads;
+    } catch (error) {
+      this.logger.error("Failed to fetch leads", error.stack);
+      throw new InternalServerErrorException("Could not fetch leads");
     }
   }
 
   async findOne(id: number) {
-    const lead = await this.prisma.lead.findUnique({
-      where: { id },
-      include: {
-        LeadTrialLesson: {
-          include: {
-            lesson: true,
-          },
-        },
-      },
-    });
-    if (!lead) throw new NotFoundException(`Lead ${id} not found`);
-    return lead;
+    this.logger.log(`Fetching lead with ID: ${id}`);
+    try {
+      const lead = await this.prisma.lead.findUnique({
+        where: { id },
+        include: { group: true },
+      });
+
+      if (!lead) {
+        this.logger.warn(`Lead with ID ${id} not found`);
+        throw new NotFoundException(`Lead ${id} not found`);
+      }
+
+      this.logger.log(`Lead with ID ${id} found`);
+      return lead;
+    } catch (error) {
+      this.logger.error(`Error while fetching lead ${id}`, error.stack);
+      throw error;
+    }
   }
 
-  async update(id: number, input: UpdateLeadDto) {
-    const existing = await this.prisma.lead.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException(`Lead ${id} not found`);
+  async update(id: number, dto: UpdateLeadDto) {
+    this.logger.log(`Updating lead with ID: ${id}`);
+
+    await this.findOne(id); // Check existence first
+
+    const { groupId, ...rest } = dto;
 
     try {
-      const updated = await this.prisma.lead.update({
+      const updatedLead = await this.prisma.lead.update({
         where: { id },
-        data: input,
+        data: {
+          ...rest,
+          ...(groupId && { group: { connect: { id: groupId } } }),
+        },
+        include: { group: true },
       });
+
       this.logger.log(`Lead ${id} updated successfully`);
-      return updated;
-    } catch (err) {
-      this.logger.error(`Failed to update lead ${id}`, err.stack);
+      return updatedLead;
+    } catch (error) {
+      this.logger.error(`Failed to update lead ${id}`, error.stack);
       throw new InternalServerErrorException("Could not update lead");
     }
   }
 
   async remove(id: number) {
+    this.logger.log(`Removing lead with ID: ${id}`);
+    await this.findOne(id);
+
     try {
-      await this.prisma.leadTrialLesson.deleteMany({ where: { leadId: id } });
-      await this.prisma.lead.delete({ where: { id } });
+      const deletedLead = await this.prisma.lead.delete({
+        where: { id },
+      });
+
       this.logger.log(`Lead ${id} deleted successfully`);
-      return { success: true };
-    } catch (err) {
-      this.logger.error(`Failed to delete lead ${id}`, err.stack);
+      return { success: true, deletedLead };
+    } catch (error) {
+      this.logger.error(`Failed to delete lead ${id}`, error.stack);
       throw new InternalServerErrorException("Could not delete lead");
     }
   }

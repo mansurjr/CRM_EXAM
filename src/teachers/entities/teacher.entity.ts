@@ -16,9 +16,6 @@ export class Teacher {
   phone: string;
 
   @Field()
-  password: string;
-
-  @Field()
   isActive: boolean;
 
   @Field(() => TeacherRole)

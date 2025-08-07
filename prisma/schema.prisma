@@ -35,8 +35,10 @@ enum TeacherRole {
 model User {
   id        Int        @id @default(autoincrement())
   uniqueId  String     @unique
+  resetLink String?    @unique
   fullName  String
   phone     String     @unique
+  email     String?    @unique
   password  String
   role      Role
   createdAt DateTime   @default(now())
@@ -48,7 +50,9 @@ model Teacher {
   id              Int               @id @default(autoincrement())
   uniqueId        String            @unique
   fullName        String
+  resetLink       String?           @unique
   phone           String            @unique
+  email           String?           @unique
   password        String
   isActive        Boolean           @default(true)
   role            TeacherRole       @default(TEACHER)
@@ -61,19 +65,23 @@ model Teacher {
 }
 
 model Group {
-  id        Int            @id @default(autoincrement())
-  name      String
-  courseId  Int
-  course    Course         @relation(fields: [courseId], references: [id])
-  students  Student[]
-  lessons   Lesson[]
-  teachers  GroupTeacher[]
-  startDate DateTime
-  endDate   DateTime
-  schedule  Json
-  isActive  Boolean        @default(true)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id              Int            @id @default(autoincrement())
+  name            String
+  courseId        Int
+  course          Course         @relation(fields: [courseId], references: [id])
+  students        Student[]
+  lessons         Lesson[]
+  teachers        GroupTeacher[]
+  startDate       DateTime
+  endDate         DateTime
+  schedule        Json
+  lessonStartTime String
+  lessonEndTime   String
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  Attendance      Attendance[]
+  Lead            Lead[]
 }
 
 model GroupTeacher {
@@ -83,6 +91,7 @@ model GroupTeacher {
   teacher   Teacher @relation(fields: [teacherId], references: [id])
 
   @@id([groupId, teacherId])
+  @@unique([groupId, teacherId])
 }
 
 model Student {
@@ -90,6 +99,7 @@ model Student {
   fullName        String
   uniqueId        String                @unique
   phone           String
+  email           String?               @unique
   password        String
   groupId         Int?
   group           Group?                @relation(fields: [groupId], references: [id])
@@ -101,32 +111,41 @@ model Student {
   isActive        Boolean               @default(true)
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
+  resetLink       String?               @unique
   StudentJwtToken StudentJwtToken[]
 }
 
 model Lesson {
-  id              Int               @id @default(autoincrement())
-  topic           String
-  groupId         Int
-  teacherId       Int
-  group           Group             @relation(fields: [groupId], references: [id])
-  teacher         Teacher           @relation("TeacherLessons", fields: [teacherId], references: [id])
-  date            DateTime
-  notes           String?
-  attendances     Attendance[]
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-  LeadTrialLesson LeadTrialLesson[]
+  id          Int          @id @default(autoincrement())
+  topic       String
+  groupId     Int
+  teacherId   Int
+  group       Group        @relation(fields: [groupId], references: [id])
+  teacher     Teacher      @relation("TeacherLessons", fields: [teacherId], references: [id])
+  date        DateTime
+  notes       String?
+  attendances Attendance[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 }
 
 model Attendance {
-  id        Int              @id @default(autoincrement())
+  id        Int               @id @default(autoincrement())
   lessonId  Int
-  studentId Int
-  status    AttendanceStatus
-  lesson    Lesson           @relation(fields: [lessonId], references: [id])
-  student   Student          @relation(fields: [studentId], references: [id])
-  createdAt DateTime         @default(now())
+  studentId Int?
+  leadId    Int?
+  groupId   Int?
+  status    AttendanceStatus?
+  lesson    Lesson            @relation(fields: [lessonId], references: [id])
+  student   Student?          @relation(fields: [studentId], references: [id])
+  lead      Lead?             @relation(fields: [leadId], references: [id])
+  group     Group?            @relation(fields: [groupId], references: [id])
+  createdAt DateTime          @default(now())
+
+  @@index([studentId])
+  @@index([leadId])
+  @@index([groupId])
+  @@index([lessonId])
 }
 
 model Payment {
@@ -151,29 +170,18 @@ model ExtraLesson {
   updatedAt DateTime @updatedAt
 }
 
-model LeadTrialLesson {
-  id        Int      @id @default(autoincrement())
-  leadId    Int
-  lessonId  Int
-  comment   String?
-  createdAt DateTime @default(now())
-
-  lead   Lead   @relation(fields: [leadId], references: [id])
-  lesson Lesson @relation(fields: [lessonId], references: [id])
-
-  @@unique([leadId, lessonId])
-}
-
 model Lead {
-  id              Int               @id @default(autoincrement())
-  fullName        String
-  phone           String
-  source          String
-  status          String
-  comment         String?
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-  LeadTrialLesson LeadTrialLesson[]
+  id         Int          @id @default(autoincrement())
+  fullName   String
+  phone      String
+  source     String
+  status     String
+  comment    String?
+  groupId    Int?
+  group      Group?       @relation(fields: [groupId], references: [id])
+  Attendance Attendance[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
 }
 
 model ShopItem {
@@ -220,7 +228,6 @@ model Course {
   name        String
   description String?
   price       Int
-  groupId     Int
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   Group       Group[]

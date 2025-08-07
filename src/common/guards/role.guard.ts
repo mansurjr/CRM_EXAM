@@ -1,4 +1,9 @@
-import { Injectable, CanActivate, ExecutionContext } from "@nestjs/common";
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+} from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { ROLES_KEY } from "../decorators/roles.decorator";
 
@@ -11,9 +16,24 @@ export class RolesGuard implements CanActivate {
       ROLES_KEY,
       [context.getHandler(), context.getClass()]
     );
-    if (!requiredRoles) return true;
 
-    const { user } = context.switchToHttp().getRequest();
-    return requiredRoles.includes(user.role);
+    if (!requiredRoles || requiredRoles.length === 0) return true;
+
+    const request = context.switchToHttp().getRequest();
+    const user = request.user;
+
+    // No user object found — likely unauthorized
+    if (!user || !user.role) {
+      throw new ForbiddenException("Access denied: No user role found.");
+    }
+
+    // If the user's role is not in the requiredRoles array
+    if (!requiredRoles.includes(user.role)) {
+      throw new ForbiddenException(
+        `Access denied: Role "${user.role}" is not allowed.`
+      );
+    }
+
+    return true;
   }
 }

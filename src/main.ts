@@ -52,6 +52,16 @@ const winstonConfig = {
   ],
 };
 
+const logger = winston.createLogger(winstonConfig);
+
+process.on("uncaughtException", (err) => {
+  logger.error("Unhandled Exception", err.stack);
+});
+
+process.on("unhandledRejection", (reason: any) => {
+  logger.error("Unhandled Rejection", reason?.stack || reason);
+});
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: WinstonModule.createLogger(winstonConfig),
@@ -64,7 +74,14 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+      disableErrorMessages: false,
+    })
+  );
 
   const config = new DocumentBuilder()
     .setTitle("CRM API")

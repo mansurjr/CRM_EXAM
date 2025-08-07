@@ -14,7 +14,6 @@ type Course {
   createdAt: DateTime!
   description: String
   group: Group
-  groupId: Int!
   id: Int!
   name: String!
   price: Int!
@@ -30,15 +29,6 @@ input CreateAttendanceDto {
 input CreateGroupTeacherInput {
   groupId: Int!
   teacherId: Int!
-}
-
-input CreateLeadInput {
-  comment: String
-  fullName: String!
-  phone: String!
-  source: String!
-  status: String!
-  trialLessonIds: [Int!]
 }
 
 input CreateLessonInput {
@@ -70,6 +60,7 @@ input CreateStudentShopDto {
 }
 
 input CreateTeacherInput {
+  email: String!
   fullName: String!
   phone: String!
   role: TeacherRole!
@@ -84,6 +75,7 @@ type CreateUser {
 }
 
 input CreateUserInput {
+  email: String!
   fullName: String!
   phone: String!
   role: Role!
@@ -121,27 +113,6 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://
 """
 scalar JSON
 
-type Lead {
-  LeadTrialLesson: [LeadTrialLesson!]
-  comment: String
-  createdAt: DateTime!
-  fullName: String!
-  id: Int!
-  phone: String!
-  source: String!
-  status: String!
-  updatedAt: DateTime!
-}
-
-type LeadTrialLesson {
-  comment: String
-  createdAt: DateTime!
-  id: Int!
-  leadId: Int!
-  lesson: Lesson
-  lessonId: Int!
-}
-
 type Lesson {
   createdAt: DateTime!
   date: DateTime!
@@ -159,7 +130,6 @@ type Mutation {
   UpdateTeacher(id: Int!, updateTeacherInput: UpdateTeacherInput!): Teacher!
   assignTeacherToGroup(input: CreateGroupTeacherInput!): GroupTeacherResponse!
   createAttendance(input: CreateAttendanceDto!): Attendance!
-  createLead(input: CreateLeadInput!): Lead!
   createLesson(input: CreateLessonInput!): Lesson!
   createPayment(createPaymentInput: CreatePaymentInput!): Payment!
   createShopItem(input: CreateShopItemDto!): ShopItem!
@@ -167,14 +137,12 @@ type Mutation {
   createUser(createUserInput: CreateUserInput!): CreateUser!
   deleteUser(id: ID!): Boolean!
   removeAttendance(id: Int!): Boolean!
-  removeLead(id: Int!): Boolean!
   removeLesson(id: Int!): Boolean!
   removePayment(id: Int!): Boolean!
   removeShopItem(id: Int!): Boolean!
   removeStudentShopPurchase(id: Int!): Boolean!
   removeTeacherFromGroup(input: CreateGroupTeacherInput!): Boolean!
   updateAttendance(id: Int!, input: UpdateAttendanceDto!): Attendance!
-  updateLead(id: Int!, input: UpdateLeadInput!): Lead!
   updateLesson(id: Int!, input: UpdateLessonDto!): Lesson!
   updatePayment(id: Int!, updatePaymentInput: UpdatePaymentInput!): Payment!
   updateShopItem(id: Int!, input: UpdateShopItemDto!): ShopItem!
@@ -204,11 +172,9 @@ type Query {
   allGroupTeacherRelations: [GroupTeacherResponse!]!
   attendance(id: Int!): Attendance!
   attendances: [Attendance!]!
-  getAllLeads: [Lead!]!
   getAllPayments: [Payment!]!
   getAllShopItems: [ShopItem!]!
   getAllStudentShopPurchases(shopItemId: Int, status: PurchaseStatus, studentId: Int): [StudentShop!]!
-  getLead(id: Int!): Lead!
   getPaymentById(id: Int!): Payment!
   getShopItem(id: Int!): ShopItem!
   getStudentShopPurchase(id: Int!): StudentShop!
@@ -234,10 +200,8 @@ type ShopItem {
 }
 
 type Student {
-  birthDate: DateTime!
   coins: Int!
   createdAt: DateTime!
-  enrolledAt: DateTime!
   fullName: String!
   group: Group
   groupId: Int
@@ -262,7 +226,6 @@ type Teacher {
   fullName: String!
   id: Int!
   isActive: Boolean!
-  password: String!
   phone: String!
   role: TeacherRole!
   uniqueId: String!
@@ -285,15 +248,6 @@ enum TeacherRole {
 
 input UpdateAttendanceDto {
   status: String
-}
-
-input UpdateLeadInput {
-  comment: String
-  fullName: String
-  phone: String
-  source: String
-  status: String
-  trialLessonIds: [Int!]
 }
 
 input UpdateLessonDto {
@@ -326,6 +280,7 @@ input UpdateStudentShopDto {
 }
 
 input UpdateTeacherInput {
+  email: String
   fullName: String
   isActive: Boolean
   phone: String

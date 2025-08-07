@@ -16,6 +16,7 @@ export class GroupsService {
 
   async create(data: CreateGroupDto) {
     this.logger.log("Creating new group...");
+
     try {
       const course = await this.prisma.course.findUnique({
         where: { id: data.courseId },
@@ -27,8 +28,25 @@ export class GroupsService {
         );
       }
 
-      const group = await this.prisma.group.create({ data });
-      this.logger.log(`Group created successfully with ID: ${group.id}`);
+      const { teacherIds = [], ...groupData } = data;
+
+      const group = await this.prisma.group.create({
+        data: {
+          ...groupData,
+          startDate: new Date(data.startDate),
+          endDate: new Date(data.endDate),
+          teachers: {
+            create: teacherIds.map((teacherId) => ({
+              teacher: { connect: { id: teacherId } },
+            })),
+          },
+        },
+        include: {
+          teachers: true,
+        },
+      });
+
+      this.logger.log(`Group created with ID: ${group.id}`);
       return group;
     } catch (error) {
       this.logger.error("Failed to create group", error.stack);
@@ -39,42 +57,33 @@ export class GroupsService {
   async findAll(params: {
     skip?: number;
     take?: number;
-    isActive?: boolean;
-    includeStudents?: boolean;
-    includeTeachers?: boolean;
-    includeLessons?: boolean;
-    includeLeads?: boolean;
+    isActive?: any;
     search?: string;
   }) {
-    const {
-      skip = 0,
-      take = 10,
-      isActive,
-      includeStudents,
-      includeTeachers,
-      includeLessons,
-      includeLeads,
-      search,
-    } = params;
+    const { skip = 0, take = 10, isActive, search } = params;
 
-    this.logger.log("Fetching groups with filters...");
+    this.logger.log("Fetching groups (simplified)...");
 
     try {
       const where: any = {};
-      if (typeof isActive === "boolean") where.isActive = isActive;
+
+      if (isActive !== undefined) {
+        where.isActive = isActive === "true" || isActive === true;
+      }
+
       if (search) {
         where.OR = [{ name: { contains: search, mode: "insensitive" } }];
       }
 
       const groups = await this.prisma.group.findMany({
-        skip,
-        take,
+        skip: Number(skip),
+        take: Number(take),
         where,
+        orderBy: { createdAt: "desc" },
         include: {
-          students: !!includeStudents,
-          teachers: !!includeTeachers,
-          lessons: !!includeLessons,
-          course: true,
+          teachers: {
+            select: { teacher: { select: { fullName: true, role: true } } },
+          },
         },
       });
 
@@ -93,7 +102,7 @@ export class GroupsService {
         where: { id },
         include: {
           students: true,
-          teachers: true,
+          teachers: { select: { teacher: {select : {fullName : true, role : true, phone : true, uniqueId : true, id : true}} } },
           lessons: true,
           course: true,
         },
@@ -116,6 +125,7 @@ export class GroupsService {
 
   async update(id: number, data: UpdateGroupDto) {
     this.logger.log(`Updating group with ID: ${id}`);
+
     try {
       if (data.courseId) {
         const course = await this.prisma.course.findUnique({
@@ -129,14 +139,34 @@ export class GroupsService {
         }
       }
 
+      const { teacherIds, ...updateData } = data;
+
+      const updateObj: any = {
+        ...updateData,
+      };
+
+      if (teacherIds) {
+        await this.prisma.groupTeacher.deleteMany({ where: { groupId: id } });
+
+        updateObj.teachers = {
+          create: teacherIds.map((teacherId) => ({
+            teacher: { connect: { id: teacherId } },
+          })),
+        };
+      }
+
       const updated = await this.prisma.group.update({
         where: { id },
-        data,
+        data: updateObj,
+        include: {
+          teachers: true,
+        },
       });
+
       this.logger.log(`Group with ID ${id} updated successfully`);
       return updated;
     } catch (error) {
-      this.logger.error(`Failed to update group with ID ${id}`, error.stack);
+      this.logger.error(`Failed to update group ${id}`, error.stack);
       if (error.code === "P2025") {
         throw new NotFoundException(`Group with ID ${id} not found`);
       }

@@ -16,12 +16,47 @@ export class LessonsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(input: CreateLessonDto) {
-    this.logger.log("Creating lesson...");
+    this.logger.log(
+      `Creating lesson for groupId=${input.groupId}, teacherId=${input.teacherId}`
+    );
 
     await this.validateGroupAndTeacher(input.groupId, input.teacherId);
 
     try {
-      const lesson = await this.prisma.lesson.create({ data: input });
+      const students = await this.prisma.student.findMany({
+        where: {
+          groupId: input.groupId,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+
+      if (!students.length) {
+        this.logger.warn(`No students found for group ID ${input.groupId}`);
+      }
+
+      const lesson = await this.prisma.lesson.create({
+        data: {
+          topic: input.topic,
+          groupId: input.groupId,
+          teacherId: input.teacherId,
+          date: input.date,
+          notes: input.notes,
+        },
+      });
+
+      if (students.length) {
+        await this.prisma.attendance.createMany({
+          data: students.map((student) => ({
+            lessonId: lesson.id,
+            studentId: student.id,
+            status: null,
+          })),
+        });
+
+        this.logger.log(`Created ${students.length} attendance records`);
+      }
+
       this.logger.log(`Lesson created with ID ${lesson.id}`);
       return lesson;
     } catch (err) {
@@ -32,6 +67,7 @@ export class LessonsService {
 
   async findAll() {
     try {
+      this.logger.log("Fetching all lessons...");
       return await this.prisma.lesson.findMany({
         include: { group: true, teacher: true },
       });
@@ -42,6 +78,8 @@ export class LessonsService {
   }
 
   async findOne(id: number) {
+    this.logger.log(`Fetching lesson ID: ${id}`);
+
     const lesson = await this.prisma.lesson.findUnique({
       where: { id },
       include: { group: true, teacher: true },
@@ -55,6 +93,8 @@ export class LessonsService {
   }
 
   async update(id: number, input: UpdateLessonDto) {
+    this.logger.log(`Updating lesson ID: ${id}`);
+
     const existing = await this.prisma.lesson.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Lesson with ID ${id} not found`);
@@ -70,6 +110,8 @@ export class LessonsService {
         where: { id },
         data: input,
       });
+
+      this.logger.log(`Lesson ID ${id} updated`);
       return updated;
     } catch (err) {
       this.logger.error(`Failed to update lesson ${id}`, err.stack);
@@ -78,6 +120,8 @@ export class LessonsService {
   }
 
   async remove(id: number) {
+    this.logger.warn(`Deleting lesson ID: ${id}`);
+
     try {
       await this.prisma.lesson.delete({ where: { id } });
       return { success: true };
@@ -88,6 +132,8 @@ export class LessonsService {
   }
 
   private async validateGroupAndTeacher(groupId: number, teacherId: number) {
+    this.logger.log(`Validating groupId=${groupId} and teacherId=${teacherId}`);
+
     const [group, teacher] = await Promise.all([
       this.prisma.group.findUnique({ where: { id: groupId } }),
       this.prisma.teacher.findUnique({ where: { id: teacherId } }),
@@ -103,7 +149,7 @@ export class LessonsService {
 
     if (teacher.role !== "TEACHER") {
       throw new BadRequestException(
-        `Teacher with ID ${teacherId} must have role TEACHER`
+        `User with ID ${teacherId} does not have TEACHER role`
       );
     }
 

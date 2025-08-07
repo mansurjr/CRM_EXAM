@@ -1,12 +1,14 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
-  BadRequestException,
   Logger,
 } from "@nestjs/common";
-import { PrismaService } from "src/prisma/prisma.service";
+import { PrismaService } from "../prisma/prisma.service";
 import { CreateCourseDto } from "./dto/create-course.dto";
 import { UpdateCourseDto } from "./dto/update-course.dto";
+import { CourseFilterDto } from "./dto/course-filter.dto";
+import { Prisma } from "@prisma/client";
 
 @Injectable()
 export class CourseService {
@@ -14,81 +16,95 @@ export class CourseService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateCourseDto) {
-    const group = await this.prisma.group.findUnique({
-      where: { id: dto.groupId, isActive: true },
-    });
-
-    if (!group) {
-      this.logger.warn(`Group not found: ID ${dto.groupId}`);
-      throw new BadRequestException("Group does not exist or is inactive");
+  async create(createCourseDto: CreateCourseDto) {
+    try {
+      const course = await this.prisma.course.create({
+        data: createCourseDto,
+      });
+      this.logger.log(`Course created with ID: ${course.id}`);
+      return course;
+    } catch (error) {
+      this.logger.error(`Create failed: ${error.message}`, error.stack);
+      throw new BadRequestException("Failed to create course");
     }
-
-    const course = await this.prisma.course.create({ data: dto });
-    this.logger.log(`Created course: ${course.name} (ID: ${course.id})`);
-    return course;
   }
 
-  async findAll() {
-    const courses = await this.prisma.course.findMany({
-      include: { Group: true },
-    });
-    this.logger.log(`Fetched ${courses.length} courses`);
-    return courses;
+  async findAll(
+    filter: CourseFilterDto
+  ): Promise<{ courses: any[]; total: number }> {
+    console.log(filter);
+    const {
+      skip = 0,
+      take = 10,
+      name,
+      groupId,
+      sortBy = "createdAt",
+      sortOrder = "desc",
+    } = filter;
+
+    const where: Prisma.CourseWhereInput = {
+      ...(name && {
+        name: { contains: name, mode: Prisma.QueryMode.insensitive },
+      }),
+      ...(groupId && { groupId }),
+    };
+
+    const orderBy: Prisma.CourseOrderByWithRelationInput = {
+      [sortBy]: sortOrder,
+    };
+
+    try {
+      const [courses, total] = await this.prisma.$transaction([
+        this.prisma.course.findMany({
+          where,
+          skip,
+          take,
+          orderBy,
+          include: { Group: { select: { name: true, id: true } } },
+        }),
+        this.prisma.course.count({ where }),
+      ]);
+
+      this.logger.log(`Fetched ${courses.length} courses`);
+      return { courses, total };
+    } catch (error) {
+      this.logger.error(`Find all failed: ${error.message}`, error.stack);
+      throw new BadRequestException("Failed to fetch courses");
+    }
   }
 
   async findOne(id: number) {
-    const course = await this.prisma.course.findUnique({
-      where: { id },
-      include: { Group: true },
-    });
+    const course = await this.prisma.course.findUnique({ where: { id } });
 
     if (!course) {
-      this.logger.warn(`Course not found: ID ${id}`);
-      throw new NotFoundException("Course not found");
+      throw new NotFoundException(`Course with ID ${id} not found`);
     }
 
     return course;
   }
 
-  async update(id: number, dto: UpdateCourseDto) {
-    const existing = await this.prisma.course.findUnique({ where: { id } });
-
-    if (!existing) {
-      this.logger.warn(`Attempted update on non-existing course ID: ${id}`);
-      throw new NotFoundException("Course not found");
-    }
-
-    if (dto.groupId) {
-      const group = await this.prisma.group.findUnique({
-        where: { id: dto.groupId, isActive: true },
+  async update(id: number, updateCourseDto: UpdateCourseDto) {
+    try {
+      const course = await this.prisma.course.update({
+        where: { id },
+        data: updateCourseDto,
       });
-      if (!group) {
-        throw new BadRequestException(
-          "Target group does not exist or is inactive"
-        );
-      }
+      this.logger.log(`Updated course with ID: ${id}`);
+      return course;
+    } catch (error) {
+      this.logger.error(`Update failed: ${error.message}`, error.stack);
+      throw new BadRequestException("Failed to update course");
     }
-
-    const updated = await this.prisma.course.update({
-      where: { id },
-      data: dto,
-    });
-
-    this.logger.log(`Updated course ID: ${id}`);
-    return updated;
   }
 
   async remove(id: number) {
-    const existing = await this.prisma.course.findUnique({ where: { id } });
-
-    if (!existing) {
-      this.logger.warn(`Attempted deletion on non-existing course ID: ${id}`);
-      throw new NotFoundException("Course not found");
+    try {
+      await this.prisma.course.delete({ where: { id } });
+      this.logger.log(`Deleted course with ID: ${id}`);
+      return { message: "Course deleted successfully" };
+    } catch (error) {
+      this.logger.error(`Delete failed: ${error.message}`, error.stack);
+      throw new BadRequestException("Failed to delete course");
     }
-
-    await this.prisma.course.delete({ where: { id } });
-    this.logger.log(`Deleted course ID: ${id}`);
-    return { message: "Course deleted successfully" };
   }
 }

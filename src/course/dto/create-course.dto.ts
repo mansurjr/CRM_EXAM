@@ -22,9 +22,4 @@ export class CreateCourseDto {
   @Field(() => Int)
   @IsInt()
   price: number;
-
-  @ApiProperty({ example: 1, description: "Group ID the course is tied to" })
-  @Field(() => Int)
-  @IsInt()
-  groupId: number;
 }

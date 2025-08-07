@@ -1,5 +1,11 @@
 import { InputType, Field, registerEnumType } from "@nestjs/graphql";
-import { IsString, IsPhoneNumber, IsEnum, IsNotEmpty } from "class-validator";
+import {
+  IsString,
+  IsPhoneNumber,
+  IsEnum,
+  IsNotEmpty,
+  IsEmail,
+} from "class-validator";
 import { Role } from "@prisma/client";
 import { ApiProperty } from "@nestjs/swagger";
 
@@ -18,6 +24,12 @@ export class CreateUserInput {
   @IsPhoneNumber()
   @IsNotEmpty()
   phone: string;
+
+  @ApiProperty({ example: "john@example.com" })
+  @Field()
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
 
   @ApiProperty({ enum: Role, example: Role.ADMIN })
   @Field(() => Role)

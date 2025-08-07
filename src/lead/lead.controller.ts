@@ -1,63 +1,50 @@
-// src/leads/leads.controller.ts
 import {
   Controller,
   Get,
   Post,
   Body,
-  Param,
   Patch,
+  Param,
   Delete,
-  ParseIntPipe,
 } from "@nestjs/common";
-import { LeadsService } from "./lead.service";
+import { LeadService } from "./lead.service";
 import { CreateLeadDto } from "./dto/create-lead.dto";
 import { UpdateLeadDto } from "./dto/update-lead.dto";
-import { ApiTags, ApiOperation, ApiResponse, ApiParam } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
 
 @ApiTags("Leads")
 @Controller("leads")
-export class LeadsController {
-  constructor(private readonly leadsService: LeadsService) {}
+export class LeadController {
+  constructor(private readonly leadService: LeadService) {}
 
   @Post()
   @ApiOperation({ summary: "Create a new lead" })
-  @ApiResponse({ status: 201, description: "Lead created successfully" })
-  @ApiResponse({ status: 400, description: "Validation failed" })
+  @ApiResponse({ status: 201, description: "Lead created" })
   create(@Body() dto: CreateLeadDto) {
-    return this.leadsService.create(dto);
+    return this.leadService.create(dto);
   }
 
   @Get()
   @ApiOperation({ summary: "Get all leads" })
-  @ApiResponse({ status: 200, description: "Leads list returned" })
   findAll() {
-    return this.leadsService.findAll();
+    return this.leadService.findAll();
   }
 
   @Get(":id")
   @ApiOperation({ summary: "Get a lead by ID" })
-  @ApiParam({ name: "id", type: Number })
-  @ApiResponse({ status: 200, description: "Lead returned" })
-  @ApiResponse({ status: 404, description: "Lead not found" })
-  findOne(@Param("id", ParseIntPipe) id: number) {
-    return this.leadsService.findOne(id);
+  findOne(@Param("id") id: string) {
+    return this.leadService.findOne(+id);
   }
 
   @Patch(":id")
-  @ApiOperation({ summary: "Update a lead" })
-  @ApiParam({ name: "id", type: Number })
-  @ApiResponse({ status: 200, description: "Lead updated" })
-  @ApiResponse({ status: 404, description: "Lead not found" })
-  update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateLeadDto) {
-    return this.leadsService.update(id, dto);
+  @ApiOperation({ summary: "Update a lead by ID" })
+  update(@Param("id") id: string, @Body() dto: UpdateLeadDto) {
+    return this.leadService.update(+id, dto);
   }
 
   @Delete(":id")
-  @ApiOperation({ summary: "Delete a lead" })
-  @ApiParam({ name: "id", type: Number })
-  @ApiResponse({ status: 200, description: "Lead deleted" })
-  @ApiResponse({ status: 404, description: "Lead not found" })
-  remove(@Param("id", ParseIntPipe) id: number) {
-    return this.leadsService.remove(id);
+  @ApiOperation({ summary: "Delete a lead by ID" })
+  remove(@Param("id") id: string) {
+    return this.leadService.remove(+id);
   }
 }

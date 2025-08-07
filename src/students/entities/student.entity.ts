@@ -12,12 +12,6 @@ export class Student {
   @Field()
   phone: string;
 
-  @Field()
-  birthDate: Date;
-
-  @Field()
-  enrolledAt: Date;
-
   @Field(() => Int, { nullable: true })
   groupId?: number;
 
